@@ -27,6 +27,12 @@ jobs:
   audit:
     name: pip-audit
     runs-on: ubuntu-latest
+    env:
+      # Pillow 13.0.0, the newest release, crashes in ImageMath integer division; no fixed version exists. fastembed
+      # brings Pillow and nothing here uses ImageMath. The owner accepted it on 2026-12-22 for 14 days: an audit that
+      # starts on the end date or later fails on it again. Delete this and its two uses when a fixed Pillow ships.
+      ACCEPTED: CVE-2026-137940
+      ACCEPTED_UNTIL: "2027-01-05"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7
@@ -40,7 +46,7 @@ jobs:
         # `pip-audit .` resolves the base `dependencies` of pyproject.toml:
         # what `pip install oiax` brings (fastembed, scikit-learn and their
         # transitives).
-        run: pip-audit --strict .
+        run: pip-audit --strict $([[ $(date -u +%F) < $ACCEPTED_UNTIL ]] && echo --ignore-vuln "$ACCEPTED") .
 
       - name: Audit optional extras (mcp, dev)
         # `pip-audit .` does not read extras. The `mcp` extra ships to users
@@ -54,4 +60,4 @@ jobs:
           print("\n".join(d for name in sorted(extras) for d in extras[name]))
           PY
           cat "$RUNNER_TEMP/extras-requirements.txt"
-          pip-audit --strict -r "$RUNNER_TEMP/extras-requirements.txt"
+          pip-audit --strict $([[ $(date -u +%F) < $ACCEPTED_UNTIL ]] && echo --ignore-vuln "$ACCEPTED") -r "$RUNNER_TEMP/extras-requirements.txt"
